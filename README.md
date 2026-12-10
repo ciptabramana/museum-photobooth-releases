@@ -23,7 +23,7 @@ Get-FileHash .\Museum-Photo-Booth_0.1.0_x64-setup.exe -Algorithm SHA256
 ## Persyaratan
 
 - Windows 10/11 x64. Penguncian penuh butuh edisi **Enterprise, Education, atau IoT Enterprise** (Shell Launcher + Keyboard Filter). Edisi **Pro** bisa dipakai dengan penguncian lebih lemah (lihat langkah 7).
-- Akun Administrator untuk instalasi.
+- Akun Administrator untuk instalasi. Akun yang menjalankan kiosk sebaiknya akun standar (lihat langkah 2).
 - Server CMS yang sudah berjalan, dan token kiosk dari Super Admin (`/vendor` → **Inisiasi Klien**). Token hanya tampil sekali.
 - Perangkat: webcam USB, printer kartu, printer A4; opsional pemindai QR (mode USB-COM) dan pemindai jari U.are.U 4500.
 - Disarankan: UPS online sinewave min. 2.000 VA untuk PC, monitor, dan semua printer.
@@ -108,7 +108,9 @@ cd C:\path\ke\kiosk-scripts
 
 1. **Pasang installer** `Museum-Photo-Booth_<versi>_x64-setup.exe`. Aplikasi terpasang di `C:\Program Files\Museum Photo Booth\`. Pastikan sertifikat sudah diimpor (bagian Server CMS, langkah 1): `Get-AuthenticodeSignature .\Museum-Photo-Booth_0.1.0_x64-setup.exe` harus berstatus `Valid`. SmartScreen masih bisa memberi peringatan untuk file hasil unduhan; pilih **More info → Run anyway** hanya bila tanda tangan `Valid` dan checksum cocok.
 
-2. **Buat user lokal standar** (bukan admin), misalnya `kiosk`. Login sekali sebagai `kiosk` agar profilnya terbentuk, lalu kembali ke akun admin.
+2. **Siapkan akun Windows untuk kiosk**, misalnya `kiosk`, lalu login sekali dengan akun itu agar profilnya terbentuk. Nama akun ini yang diisi di `-KioskUser` pada langkah 6 dan 7. Ada dua pilihan:
+   - **Akun standar (disarankan):** penguncian penuh.
+   - **Akun Administrator:** boleh, tapi penguncian lebih lemah. Lihat [Memakai akun Administrator untuk kiosk](#memakai-akun-administrator-untuk-kiosk).
 
 3. **Pasang driver perangkat:**
    - **Webcam:** aktifkan *Settings → Privacy → Camera → Let desktop apps access your camera*.
@@ -162,6 +164,31 @@ cd C:\path\ke\kiosk-scripts
 8. **Aktifkan auto-logon** untuk `kiosk` dengan [Sysinternals Autologon](https://learn.microsoft.com/sysinternals/downloads/autologon) (password disimpan sebagai LSA secret).
 
 9. **Reboot.** PC login otomatis dan aplikasi tampil fullscreen.
+
+## Memakai akun Administrator untuk kiosk
+
+Aplikasi dan semua skrip tetap berjalan bila akun kiosk anggota grup **Administrators**. `install-kiosk.ps1` akan menampilkan:
+
+```
+WARNING: kiosk is an Administrator: Keyboard Filter and policies do not apply to admins. Use a standard user.
+```
+
+Peringatan ini tidak menghentikan skrip; instalasi tetap selesai. Yang berbeda dibanding akun standar:
+
+| Fitur | Akun standar | Akun Administrator |
+| --- | --- | --- |
+| Aplikasi sebagai shell (Shell Launcher), jalan ulang saat ditutup | Aktif | Aktif |
+| Watchdog aplikasi hang, power plan tanpa sleep | Aktif | Aktif |
+| Keyboard Filter (blok Ctrl+Alt+Del, Alt+Tab, Win+L, Alt+F4) | Aktif | **Tidak aktif** (Windows mengecualikan admin) |
+| Pembatasan Task Manager, tombol Windows, dll. | Tidak bisa diubah pengunjung | **Bisa dimatikan** siapa pun yang memegang keyboard |
+| Bila pengunjung keluar dari aplikasi | Akses terbatas | **Kendali penuh atas PC**: data CMS, token, lisensi |
+
+Bila tetap memakai akun Administrator, kurangi risikonya:
+- **Jauhkan keyboard fisik** dari pengunjung. Layar sentuh tanpa keyboard tidak bisa menekan shortcut di atas.
+- **Beri akun itu password kuat**, hanya untuk PC ini, dan simpan satu akun admin lain untuk teknisi.
+- **Aktifkan BitLocker** dan backup `C:\ProgramData\MuseumCMS` secara berkala.
+
+**Pindah ke akun standar nanti:** buat akun standar (atau keluarkan akun kiosk dari grup Administrators), login sekali, lalu jalankan ulang `set-cms-credentials.ps1` dan `install-kiosk.ps1` dengan `-KioskUser` akun itu. Bila akun kiosk berganti, token CMS harus dipasang ulang, karena token disimpan per akun. Aplikasi tidak perlu dipasang ulang.
 
 ## Aktivasi pertama
 
