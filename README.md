@@ -11,6 +11,7 @@ Dari halaman [Releases](../../releases), unduh:
 | `Museum-Photo-Booth_<versi>_x64-setup.exe` | Installer aplikasi kiosk (Windows x64, WebView2 sudah dibundel) |
 | `kiosk-scripts.zip` | Skrip PowerShell: kredensial CMS, lockdown, watchdog, uninstall |
 | `museum-cms-<versi>-win-x64.zip` | Server CMS & portal unduh (`museum-cms.exe`, tidak perlu memasang Node.js) |
+| `museum-photobooth-codesign.cer` | Sertifikat publik penandatangan `museum-cms.exe` |
 | `SHA256SUMS.txt` | Checksum untuk memverifikasi file |
 
 Verifikasi installer sebelum dipasang (hasilnya harus sama dengan `SHA256SUMS.txt`):
@@ -31,49 +32,66 @@ Get-FileHash .\Museum-Photo-Booth_0.1.0_x64-setup.exe -Algorithm SHA256
 
 Kiosk mengambil konten, PIN admin, dan lisensi dari server CMS. Pasang CMS **sebelum** kiosk, karena token kiosk (langkah 6 di bawah) dibuat di CMS.
 
-Ekstrak `museum-cms-<versi>-win-x64.zip` ke `C:\Program Files\`, sehingga terbentuk folder `C:\Program Files\museum-cms\`. Biarkan folder `resources\` dan `seed\` tetap di samping `museum-cms.exe`.
+### 1. Percayai sertifikat penandatangan (sekali per PC)
 
-### 1. Buat hash password
-
-Jalankan sekali per password, dari folder CMS:
+`museum-cms.exe` ditandatangani dengan sertifikat **self-signed** `museum-photobooth-codesign.cer`, bukan sertifikat dari CA publik. Windows baru mempercayainya setelah sertifikat diimpor. Jalankan sebagai Administrator:
 
 ```powershell
-cd "C:\Program Files\museum-cms"
-"<password staf museum>" | .\museum-cms.exe hash-password   # → CMS_ADMIN_PASSWORD_HASH
-"<password Super Admin>" | .\museum-cms.exe hash-password   # → CMS_VENDOR_PASSWORD_HASH
+Import-Certificate -FilePath .\museum-photobooth-codesign.cer -CertStoreLocation Cert:\LocalMachine\Root
+Import-Certificate -FilePath .\museum-photobooth-codesign.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 ```
 
-Hasilnya diawali `scrypt$`. Password aslinya tidak disimpan di mana pun.
-
-### 2. Jalankan CMS di PC kiosk (mode lokal)
-
-Jalankan sebagai akun Windows admin/teknisi, bukan user `kiosk`. Server hanya bisa diakses dari PC itu sendiri (`127.0.0.1`).
+Pastikan thumbprint yang tampil adalah `960978812277941AB6A7ED4D898399DF5E401176`. Cek tanda tangan exe (setelah langkah 2):
 
 ```powershell
-$env:HOST = "127.0.0.1"; $env:PORT = "8080"
-$env:CMS_PUBLIC_ORIGIN = "http://127.0.0.1:8080"
-$env:PORTAL_BASE_URL   = "http://127.0.0.1:8080/d/"
-$env:CMS_ADMIN_PASSWORD_HASH  = 'scrypt$...'      # tanda kutip tunggal: nilai berisi '$'
-$env:CMS_VENDOR_USERNAME      = "superadmin"
-$env:CMS_VENDOR_PASSWORD_HASH = 'scrypt$...'
-$env:CMS_DATA_DIR = "C:\ProgramData\MuseumCMS"
-.\museum-cms.exe
+Get-AuthenticodeSignature "C:\Program Files\museum-cms\museum-cms.exe" | Format-List Status, SignerCertificate
 ```
 
-Server siap bila muncul `Museum CMS on :8080`. Database baru otomatis berisi 4 background bawaan (draft).
+`Status` harus `Valid`.
 
+### 2. Ekstrak CMS
+
+Klik kanan zip → **Properties** → centang **Unblock** (atau `Unblock-File .\museum-cms-0.1.0-win-x64.zip`). Ekstrak ke `C:\Program Files\`, sehingga terbentuk `C:\Program Files\museum-cms\`. Folder `resources\` dan `seed\` harus tetap di samping `museum-cms.exe`.
+
+### 3. Jalankan otomatis saat PC menyala (mode lokal)
+
+Dari folder hasil ekstrak `kiosk-scripts.zip`, sebagai Administrator:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install-cms-task.ps1 -WhatIf     # pratinjau
+.\install-cms-task.ps1             # meminta password staf dan Super Admin (tidak tampil di layar)
+```
+
+Skrip ini:
+- **Meng-hash password.** Password staf dan Super Admin diubah menjadi hash; password aslinya tidak disimpan.
+- **Mendaftarkan task `MuseumCMS`.** CMS jalan saat PC menyala, sebelum ada yang login, memakai akun terbatas `LOCAL SERVICE`, dan otomatis dijalankan ulang bila mati.
+- **Mengunci folder data.** Konfigurasi dan database disimpan di `C:\ProgramData\MuseumCMS`, yang tidak bisa dibuka user `kiosk`.
+
+Skrip selesai dengan `CMS running on http://127.0.0.1:8080`.
+
+| Opsi | Fungsi |
+| --- | --- |
+| `-Port 8090` | Port lain (bawaan `8080`) |
+| `-VendorUsername nama` | Username Super Admin (bawaan `superadmin`) |
+| `-ResetPasswords` | Ganti password (tanpa ini, password lama dipertahankan saat skrip dijalankan ulang) |
+| `-CmsExe <path>` | Lokasi `museum-cms.exe` lain |
+| `-Uninstall` | Hentikan dan cabut task; data tetap |
+
+Masuk ke dashboard:
 - **Dashboard staf:** `http://127.0.0.1:8080/admin`. Login dengan username bebas + password staf, atau dengan akun User yang dibuat Super Admin.
-- **Super Admin:** `http://127.0.0.1:8080/vendor` (`CMS_VENDOR_USERNAME` + password Super Admin). Token kiosk baru hanya bisa dibuat di sini: **Inisiasi Klien** → **Daftarkan & buat token**.
+- **Super Admin:** `http://127.0.0.1:8080/vendor` (username Super Admin + password-nya). Token kiosk baru hanya bisa dibuat di sini: **Inisiasi Klien** → **Daftarkan & buat token**.
+
+Bila tidak bisa dibuka, lihat `C:\ProgramData\MuseumCMS\cms.log` (dan `cms.prev.log`) sebagai Administrator.
 
 Catatan mode lokal:
 - **Softcopy dan QR tiket mati secara bawaan**, karena alamat `127.0.0.1` tidak bisa dibuka dari ponsel pengunjung.
-- **Jangan isi `CMS_TRUST_PROXY` di PC kiosk.**
-- **Jangan pasang `CMS_LICENSE_SIGNING_KEY` di PC kiosk.** Lisensi diterbitkan Super Admin di CMS miliknya sendiri, lalu file `license.json` disalin ke kiosk.
-- **Backup `CMS_DATA_DIR` secara berkala.**
+- **Lisensi tidak diterbitkan di CMS lokal.** Lisensi dibuat Super Admin di CMS miliknya sendiri, lalu file `license.json` disalin ke kiosk.
+- **Backup `C:\ProgramData\MuseumCMS` secara berkala.**
 
 ### Server CMS terpisah (opsional)
 
-CMS juga bisa dijalankan di server sendiri di belakang reverse proxy HTTPS. Untuk itu:
+CMS juga bisa dijalankan di server sendiri di belakang reverse proxy HTTPS, dengan env yang diatur sendiri (`museum-cms.exe` membaca `HOST`, `PORT`, `CMS_PUBLIC_ORIGIN`, `PORTAL_BASE_URL`, `CMS_ADMIN_PASSWORD_HASH`, `CMS_VENDOR_USERNAME`, `CMS_VENDOR_PASSWORD_HASH`, `CMS_DATA_DIR`; hash dibuat dengan `"<password>" | .\museum-cms.exe hash-password`). Untuk itu:
 - `CMS_PUBLIC_ORIGIN=https://cms.…` dan `PORTAL_BASE_URL=https://portal.…/d/`. Selain `127.0.0.1` / `localhost`, CMS dan kiosk hanya menerima HTTPS.
 - Isi `HOST` sesuai antarmuka yang dipakai proxy.
 - Isi `CMS_TRUST_PROXY=1` hanya bila proxy menambahkan header `X-Forwarded-For` sendiri.
