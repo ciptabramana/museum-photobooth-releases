@@ -11,7 +11,7 @@ Dari halaman [Releases](../../releases), unduh:
 | `Museum-Photo-Booth_<versi>_x64-setup.exe` | Installer aplikasi kiosk (Windows x64, WebView2 sudah dibundel) |
 | `kiosk-scripts.zip` | Skrip PowerShell: kredensial CMS, lockdown, watchdog, uninstall |
 | `museum-cms-<versi>-win-x64.zip` | Server CMS & portal unduh (`museum-cms.exe`, tidak perlu memasang Node.js) |
-| `museum-photobooth-codesign.cer` | Sertifikat publik penandatangan `museum-cms.exe` |
+| `museum-photobooth-codesign.cer` | Sertifikat publik penandatangan installer kiosk dan `museum-cms.exe` |
 | `SHA256SUMS.txt` | Checksum untuk memverifikasi file |
 
 Verifikasi installer sebelum dipasang (hasilnya harus sama dengan `SHA256SUMS.txt`):
@@ -34,7 +34,7 @@ Kiosk mengambil konten, PIN admin, dan lisensi dari server CMS. Pasang CMS **seb
 
 ### 1. Percayai sertifikat penandatangan (sekali per PC)
 
-`museum-cms.exe` ditandatangani dengan sertifikat **self-signed** `museum-photobooth-codesign.cer`, bukan sertifikat dari CA publik. Windows baru mempercayainya setelah sertifikat diimpor. Jalankan sebagai Administrator:
+Installer kiosk, aplikasi kiosk, dan `museum-cms.exe` ditandatangani dengan sertifikat **self-signed** `museum-photobooth-codesign.cer`, bukan sertifikat dari CA publik. Windows baru mempercayainya setelah sertifikat diimpor. Lakukan ini sebelum memasang CMS maupun kiosk. Jalankan sebagai Administrator:
 
 ```powershell
 Import-Certificate -FilePath .\museum-photobooth-codesign.cer -CertStoreLocation Cert:\LocalMachine\Root
@@ -106,7 +106,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 cd C:\path\ke\kiosk-scripts
 ```
 
-1. **Pasang installer** `Museum-Photo-Booth_<versi>_x64-setup.exe`. Aplikasi terpasang di `C:\Program Files\Museum Photo Booth\`. Windows SmartScreen dapat memberi peringatan karena installer belum ditandatangani: pilih **More info → Run anyway** setelah checksum cocok.
+1. **Pasang installer** `Museum-Photo-Booth_<versi>_x64-setup.exe`. Aplikasi terpasang di `C:\Program Files\Museum Photo Booth\`. Pastikan sertifikat sudah diimpor (bagian Server CMS, langkah 1): `Get-AuthenticodeSignature .\Museum-Photo-Booth_0.1.0_x64-setup.exe` harus berstatus `Valid`. SmartScreen masih bisa memberi peringatan untuk file hasil unduhan; pilih **More info → Run anyway** hanya bila tanda tangan `Valid` dan checksum cocok.
 
 2. **Buat user lokal standar** (bukan admin), misalnya `kiosk`. Login sekali sebagai `kiosk` agar profilnya terbentuk, lalu kembali ke akun admin.
 
