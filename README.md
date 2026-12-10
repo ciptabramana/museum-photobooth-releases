@@ -115,7 +115,11 @@ cd C:\path\ke\kiosk-scripts
 3. **Pasang driver perangkat:**
    - **Webcam:** aktifkan *Settings → Privacy → Camera → Let desktop apps access your camera*.
    - **Pemindai QR:** set ke mode USB-COM / Virtual COM dengan suffix CR atau CR+LF (bukan HID keyboard). Catat nomor port COM.
-   - **U.are.U 4500:** pasang SDK/RTE resmi sehingga `dpfpdd.dll` ada di `System32`.
+   - **U.are.U 4500:** pasang **U.are.U RTE x64** dari paket *U.are.U SDK for Windows 3.2.0.89* (`RTE\x64\setup.exe`, dari HID/vendor pemindai). Sebelumnya:
+     - copot driver **WBF** bila terpasang (Device Manager → **Biometric devices** → U.are.U → **Uninstall device**, centang hapus driver);
+     - hapus `dpfpdd.dll` yang pernah disalin manual ke `System32`.
+
+     Setelah RTE terpasang, pemindai tidak boleh muncul di **Biometric devices**. Paket *One Touch for Windows SDK* (1.6.x) dan paket driver saja tidak berisi `dpfpdd.dll`, jadi tidak bisa dipakai.
    - **Printer kartu:** driver resmi, ukuran CR80 landscape, satu sisi, penyesuaian warna driver **dimatikan**.
    - **Printer A4:** driver resmi. Cetak test page Windows dari akun `kiosk`.
 
