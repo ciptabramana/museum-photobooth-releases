@@ -1,6 +1,6 @@
 # Museum Photo Booth — Rilis
 
-Repositori ini hanya berisi file rilis aplikasi kiosk Museum Photo Booth. Kode sumber tidak disertakan.
+Repositori ini hanya berisi file rilis aplikasi kiosk Museum Photo Booth. *source code* tidak disertakan.
 
 ## Unduh
 
